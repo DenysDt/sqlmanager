@@ -1,5 +1,5 @@
 from .database import Database
-from .models import Column
+from .models import Column, Result
 from .utils import Utils
 
 class Table:
@@ -13,7 +13,7 @@ class Table:
             query = f"SELECT * FROM {self.tablename} WHERE {searchName}=?"
             resp = self.database.queryExec(query, (searchCriteria,))
             return resp
-        except Exception:
+        except Exception as e:
             return None
         
     def getAllTableValues(self):
@@ -21,7 +21,7 @@ class Table:
             query = f"SELECT * FROM {self.tablename}"
             resp = self.database.queryExec(query)
             return resp
-        except Exception:
+        except Exception as e:
             return None
         
     def getTableColumns(self):
@@ -43,7 +43,7 @@ class Table:
         try:
             self.database.queryExec(f"ALTER TABLE {self.tablename} DROP COLUMN {name}")
         except Exception as e:
-            return False, str(e)
+            return Result(False, str(e))
             
     def addColumn(self, c):
         try:
@@ -52,25 +52,25 @@ class Table:
                 query += " DEFAULT ?"
             self.database.queryExec(query, args=(c.default,))
         except Exception as e:
-            return False, str(e)
+            return Result(False, str(e))
 
     
     def deleteRow(self, searchName, searchCriteria):
         try:
             self.database.queryExec(f"DELETE FROM {self.tablename} WHERE {searchName}=?", (searchCriteria,))
-            return True, None
+            return Result(True, None)
         except Exception as e:
-            return False, str(e)
+            return Result(False, str(e))
         
     def insertValues(self, data):
         try:
             datanames = self.getTableColumns()
 
             if not datanames:
-                return False, "database doesn't exist"
+                return Result(False, "database doesn't exist")
 
             if len(data) != len(datanames):
-                return False, "incorrect amount of values"
+                return Result(False, "incorrect amount of values")
 
             nameslist = []
             for item in datanames:
@@ -82,9 +82,30 @@ class Table:
             query = f"INSERT INTO {self.tablename} ({names}) VALUES ({values})"
             
             self.database.queryExec(query, data)
-            return True, None
+            return Result(True, None)
             
         except Exception as e:
-            return False, str(e)
+            return Result(False, str(e))
+
+    #new format after 6 month, hell ye
+    def updateValue(self, column_name: str, value: any, search_value=None, search_criteria=None):
+        data = (value,)
+        UPDATE = f"UPDATE {self.tablename} "
+        SET = f"SET {column_name}=? "
+        if search_value:
+            WHERE = f"WHERE {search_value}=?"
+            data = (value, search_criteria,)
+        else:
+            WHERE = ""
+
+        query = UPDATE + SET + WHERE
+
+        try:
+            self.database.queryExec(query, data)
+            return Result(True, None)
+        except Exception as e:
+            return Result(False, str(e))
+
+        
         
     

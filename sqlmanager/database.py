@@ -1,5 +1,6 @@
+import os
 from .connpull import ConnectionPull
-from .models import Column
+from .models import Column, Result
 from .utils import Utils
 
 class Database:
@@ -52,36 +53,50 @@ class Database:
     def dropTable(self, tablename):
         try:
             self.queryExec(f"DROP TABLE {tablename}")
-            return True, None
+            return Result(True, None)
         except Exception as e:
-            return False, str(e)
+            return Result(False, str(e))
 
     
             
 
 
-    def createTable(self, tablename, columns):
-        itemslist = []
-        defaults = []
+    def createTable(self, tablename, columns) -> Result:
+        try:
+            itemslist = []
+            defaults = []
 
-        for item in columns:
-            type = self.Utils.python2sqlTypes(item.type)
-            if item.type != type(item.default) and item.default:
-                raise ValueError("Column type and default value type doesn't match!")
-            
-            itemslist.append(f"{item.name} {type} {"DEFAULT ?" if item.default else ""}")
-            defaults.append(item.default)
+            for item in columns:
+                sql_type = self.Utils.python2sqlTypes(item.type)
+                if item.type != type(item.default) and item.default:
+                    #raise ValueError("Column type and default value type doesn't match!")
+                    return Result(False, "Column type and default value type doesn't match!")
+                
+                itemslist.append(f"{item.name} {sql_type} {"DEFAULT ?" if item.default else ""}")
+                if item.default:
+                    defaults.append(item.default)
 
-        qrows = ", ".join(itemslist)
+            qrows = ", ".join(itemslist)
 
-        query = f"SELECT name FROM sqlite_master WHERE type='table' AND name='{tablename}'; "
-        res = self.queryExec(query)
-        if res:
-            return False, "table already exists"
-        else:
-            try: 
+            query = f"SELECT name FROM sqlite_master WHERE type='table' AND name='{tablename}'; "
+            res = self.queryExec(query)
+            if res:
+                return Result(False, "table already exists")
+            else: 
                 query = f"CREATE TABLE {tablename} ({qrows});"
                 self.queryExec(query, tuple(defaults))
-                return True, None
-            except Exception as e:
-                return False, str(e)
+                if self.tableExists(tablename):
+                    return Result(True, None)
+                else:
+                    return Result(False, "Table wasn't created after executing command, connection with database might be down.")
+        except Exception as e:
+            Result(False, str(e))
+
+        return Result(False, "all checks failed, most likely connection with datase is lost")
+
+    def dropDatabase(self):
+        try:
+            os.remove(self.database)
+            return Result(True, None)
+        except Exception as e:
+            return Result(False, str(e))

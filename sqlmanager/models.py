@@ -3,3 +3,8 @@ class Column:
         self.name = name
         self.type = type
         self.default = default
+
+class Result:
+    def __init__(self, ok: bool, description: str|None):
+        self.ok = ok
+        self.description = description
